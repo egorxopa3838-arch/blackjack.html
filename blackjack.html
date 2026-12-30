@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Blackjack — Myrland</title>
+<style>
+  body { background:#1b4d2e; color:white; font-family:Arial,sans-serif; text-align:center; margin:0; padding:16px; }
+  h1 { color:#ffd700; }
+  .panel { background:#123a21; border-radius:12px; padding:12px; margin:10px auto; max-width:700px; }
+  .cards { display:flex; justify-content:center; gap:10px; margin:12px 0; min-height:120px; }
+  .card { width:76px; height:112px; background:white; color:black; border-radius:10px;
+          box-shadow:0 2px 6px rgba(0,0,0,.5); display:flex; flex-direction:column;
+          justify-content:center; align-items:center; font-size:22px; font-weight:bold; }
+  .card.red { color:red; }
+  .score { font-size:18px; color:#ffd700; margin:4px 0; }
+  button, select, input { padding:8px 14px; margin:4px; font-size:15px; border-radius:8px; border:none; cursor:pointer; }
+  button { background:#ffd700; color:#333; font-weight:bold; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  #result { font-size:20px; margin-top:14px; color:#ffd700; }
+  .shop-item { display:flex; justify-content:space-between; align-items:center; background:#1e5a34; padding:8px 12px; border-radius:8px; margin:6px 0; }
+  .shop-item button { background:#ffd700; }
+  small { color:#b6d7b0; }
+</style>
+</head>
+<body>
+  <h1 id="title">🃏 Blackjack</h1>
+
+  <div class="panel">
+    <div class="top">
+      <select id="lang" onchange="setLang()">
+        <option value="ru">Русский</option>
+        <option value="en">English</option>
+        <option value="kk">Қазақша</option>
+        <option value="uk">Українська</option>
+        <option value="tr">Türkçe</option>
+        <option value="de">Deutsch</option>
+        <option value="zh">中文</option>
+        <option value="es">Español</option>
+      </select>
+    </div>
+
+    <p id="moneyLabel">Деньги: <b id="money">0</b> мур</p>
+    <p>
+      <label id="betLabel">Ставка:</label>
+      <input id="bet" type="number" value="10" min="1" style="width:80px">
+      <button id="deal" onclick="newGame()">Играть</button>
+    </p>
+
+    <p id="statsLabel">Статистика: <span id="stats"></span></p>
+
+    <p id="dealerLabel">Дилер:</p>
+    <div class="cards" id="dealer"></div>
+    <div class="score" id="dealerScore"></div>
+
+    <p id="playerLabel">Ты:</p>
+    <div class="cards" id="player"></div>
+    <div class="score" id="playerScore"></div>
+
+    <button id="hit" onclick="hit()">Ещё карту</button>
+    <button id="stand" onclick="stand()">Хватит</button>
+
+    <div id="result"></div>
+  </div>
+
+  <div class="panel">
+    <h2 id="shopTitle">🛒 Магазин</h2>
+    <div id="shop"></div>
+  </div>
+
+<script>
+const T = {
+  ru:{title:"🃏 Blackjack (21)",dealer:"Дилер:",player:"Ты:",hit:"Ещё карту",stand:"Хватит",deal:"Играть",
+      money:"Деньги:",bet:"Ставка:",stats:"Статистика:",shop:"Магазин",
+      bust:"💥 Перебор! Ты проиграл.",dealerBust:"🎉 Дилер перебрал! Ты выиграл!",win:"🎉 Ты выиграл!",
+      lose:"💥 Ты проиграл.",draw:"🤝 Ничья.",bj:"🎉 Blackjack! Ты выиграл!",
+      notEnough:"Недостаточно денег!",winStat:"Победы",loseStat:"Поражения",drawStat:"Ничьи",
+      buy:"Купить",bought:"Куплено"},
+  en:{title:"🃏 Blackjack (21)",dealer:"Dealer:",player:"You:",hit:"Hit",stand:"Stand",deal:"Deal",
+      money:"Money:",bet:"Bet:",stats:"Stats:",shop:"Shop",
+      bust:"💥 Bust! You lose.",dealerBust:"🎉 Dealer bust! You win!",win:"🎉 You win!",
+      lose:"💥 You lose.",draw:"🤝 Draw.",bj:"🎉 Blackjack! You win!",
+      notEnough:"Not enough money!",winStat:"Wins",loseStat:"Losses",drawStat:"Draws",
+      buy:"Buy",bought:"Bought"},
+  kk:{title:"🃏 Blackjack (21)",dealer:"Дилер:",player:"Сен:",hit:"Тағы карта",stand:"Жеткілікті",deal:"Ойнау",
+      money:"Ақша:",bet:"Ставка:",stats:"Статистика:",shop:"Дүкен",
+      bust:"💥 Артық! Сен жудың.",dealerBust:"🎉 Дилер артық! Сен жеңдің!",win:"🎉 Сен жеңдің!",
+      lose:"💥 Сен жудың.",draw:"🤝 Тең.",bj:"🎉 Blackjack! Сен жеңдің!",
+      notEnough:"Ақша жеткіліксіз!",winStat:"Жеңістер",loseStat:"Жеңілістер",drawStat:"Тең",
+      buy:"Сатып алу",bought:"Сатып алынды"},
+  uk:{title:"🃏 Blackjack (21)",dealer:"Дилер:",player:"Ти:",hit:"Ще карту",stand:"Досить",deal:"Грати",
+      money:"Гроші:",bet:"Ставка:",stats:"Статистика:",shop:"Магазин",
+      bust:"💥 Перебір! Ти програв.",dealerBust:"🎉 Дилер перебрав! Ти виграв!",win:"🎉 Ти виграв!",
+      lose:"💥 Ти програв.",draw:"🤝 Нічия.",bj:"🎉 Blackjack! Ти виграв!",
+      notEnough:"Недостатньо грошей!",winStat:"Перемоги",loseStat:"Поразки",drawStat:"Нічиї",
+      buy:"Купити",bought:"Куплено"},
+  tr:{title:"🃏 Blackjack (21)",dealer:"Krupiye:",player:"Sen:",hit:"Kart çek",stand:"Dur",deal:"Oyna",
+      money:"Para:",bet:"Bahis:",stats:"İstatistik:",shop:"Mağaza",
+      bust:"💥 Battın! Kaybettin.",dealerBust:"🎉 Krupiye battı! Kazandın!",win:"🎉 Kazandın!",
+      lose:"💥 Kaybettin.",draw:"🤝 Berabere.",bj:"🎉 Blackjack! Kazandın!",
+      notEnough:"Yeterli para yok!",winStat:"Galibiyet",loseStat:"Mağlubiyet",drawStat:"Beraberlik",
+      buy:"Satın al",bought:"Alındı"},
+  de:{title:"🃏 Blackjack (21)",dealer:"Dealer:",player:"Du:",hit:"Karte",stand:"Stehen",deal:"Spielen",
+      money:"Geld:",bet:"Einsatz:",stats:"Statistik:",shop:"Shop",
+      bust:"💥 Überkauf! Du verlierst.",dealerBust:"🎉 Dealer überkauft! Du gewinnst!",win:"🎉 Du gewinnst!",
+      lose:"💥 Du verlierst.",draw:"🤝 Unentschieden.",bj:"🎉 Blackjack! Du gewinnst!",
+      notEnough:"Nicht genug Geld!",winStat:"Siege",loseStat:"Niederlagen",drawStat:"Unentschieden",
+      buy:"Kaufen",bought:"Gekauft"},
+  zh:{title:"🃏 二十一点 (21)",dealer:"庄家:",player:"你:",hit:"要牌",stand:"停牌",deal:"开始",
+      money:"金钱:",bet:"下注:",stats:"统计:",shop:"商店",
+      bust:"💥 爆牌！你输了。",dealerBust:"🎉 庄家爆牌！你赢了！",win:"🎉 你赢了！",
+      lose:"💥 你输了。",draw:"🤝 平局。",bj:"🎉 二十一点！你赢了！",
+      notEnough:"钱不够！",winStat:"胜",loseStat:"负",drawStat:"平",
+      buy:"购买",bought:"已购买"},
+  es:{title:"🃏 Blackjack (21)",dealer:"Crupier:",player:"Tú:",hit:"Pedir",stand:"Plantarse",deal:"Jugar",
+      money:"Dinero:",bet:"Apuesta:",stats:"Estadísticas:",shop:"Tienda",
+      bust:"💥 ¡Te pasaste! Pierdes.",dealerBust:"🎉 ¡El crupier se pasó! ¡Ganas!",win:"🎉 ¡Ganas!",
+      lose:"💥 Pierdes.",draw:"🤝 Empate.",bj:"🎉 ¡Blackjack! ¡Ganas!",
+      notEnough:"¡Dinero insuficiente!",winStat:"Victorias",loseStat:"Derrotas",drawStat:"Empates",
+      buy:"Comprar",bought:"Comprado"}
+};
+
+const SUITS = ["♠","♥","♦","♣"];
+const VALUES = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+
+let lang = "ru";
+let money = 100;
+let bet = 10;
+let stats = {wins:0, losses:0, draws:0};
+let deck = [], playerHand = [], dealerHand = [], gameOver = true;
+let upgrades = {double:false, insurance:false};
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem("bj_myrland") || "{}");
+    money = d.money ?? 100;
+    stats = d.stats ?? {wins:0, losses:0, draws:0};
+    upgrades = d.upgrades ?? {double:false, insurance:false};
+  } catch(e) {}
+}
+function save() {
+  localStorage.setItem("bj_myrland", JSON.stringify({money, stats, upgrades}));
+}
+
+function setLang() {
+  lang = document.getElementById("lang").value;
+  const t = T[lang];
+  document.getElementById("title").textContent = t.title;
+  document.getElementById("dealerLabel").textContent = t.dealer;
+  document.getElementById("playerLabel").textContent = t.player;
+  document.getElementById("hit").textContent = t.hit;
+  document.getElementById("stand").textContent = t.stand;
+  document.getElementById("deal").textContent = t.deal;
+  document.getElementById("moneyLabel").innerHTML = `${t.money} <b id="money">${money}</b> мур`;
+  document.getElementById("betLabel").textContent = t.bet;
+  document.getElementById("statsLabel").innerHTML = `${t.stats} <span id="stats"></span>`;
+  document.getElementById("shopTitle").textContent = "🛒 " + t.shop;
+  renderStats();
+  renderShop();
+}
+
+function renderStats() {
+  const t = T[lang];
+  document.getElementById("stats").textContent =
+    `${t.winStat}: ${stats.wins} | ${t.loseStat}: ${stats.losses} | ${t.drawStat}: ${stats.draws}`;
+}
+
+function renderShop() {
+  const t = T[lang];
+  const shop = document.getElementById("shop");
+  const items = [
+    {id:"double", name:"Double Down", price:50, desc:"+"},
+    {id:"insurance", name:"Insurance", price:100, desc:"+"}
+  ];
+  shop.innerHTML = "";
+  items.forEach(it => {
+    const div = document.createElement("div");
+    div.className = "shop-item";
+    const btn = upgrades[it.id]
+      ? `<button disabled>${t.bought}</button>`
+      : `<button onclick="buy('${it.id}',${it.price})">${t.buy} (${it.price} мур)</button>`;
+    div.innerHTML = `<div><b>${it.name}</b><br><small>${it.desc}</small></div>${btn}`;
+    shop.appendChild(div);
+  });
+}
+
+function buy(id, price) {
+  if (money < price) { alert(T[lang].notEnough); return; }
+  money -= price;
+  upgrades[id] = true;
+  save();
+  document.getElementById("money").textContent = money;
+  renderShop();
+}
+
+function makeDeck() {
+  deck = [];
+  for (let s of SUITS) for (let v of VALUES)
+    deck.push({s, v, color:(s==="♥"||s==="♦")?"red":""});
+  deck.sort(()=>Math.random()-0.5);
+}
+
+function cardValue(v) {
+  if (v === "A") return 11;
+  if (["J","Q","K"].includes(v)) return 10;
+  return parseInt(v);
+}
+
+function handValue(hand) {
+  let sum = 0, aces = 0;
+  for (let c of hand) { sum += cardValue(c.v); if (c.v==="A") aces++; }
+  while (sum > 21 && aces > 0) { sum -= 10; aces--; }
+  return sum;
+}
+
+function render(containerId, hand, hidden) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = "";
+  hand.forEach((c, i) => {
+    const div = document.createElement("div");
+    div.className = "card " + c.color;
+    if (hidden && i === 1) div.innerHTML = "?<br>?";
+    else div.innerHTML = `${c.v}<br>${c.s}`;
+    el.appendChild(div);
+  });
+}
+
+function updateScores(showDealer) {
+  document.getElementById("playerScore").textContent = handValue(playerHand);
+  const dEl = document.getElementById("dealerScore");
+  if (showDealer) dEl.textContent = handValue(dealerHand);
+  else dEl.textContent = handValue([dealerHand[0]]);
+}
+
+function draw() { return deck.pop(); }
+
+function newGame() {
+  if (gameOver) {
+    bet = parseInt(document.getElementById("bet").value) || 10;
+    if (bet > money) { alert(T[lang].notEnough); return; }
+    money -= bet;
+    document.getElementById("money").textContent = money;
+  }
+  makeDeck();
+  playerHand = [draw(), draw()];
+  dealerHand = [draw(), draw()];
+  gameOver = false;
+  document.getElementById("result").textContent = "";
+  document.getElementById("hit").disabled = false;
+  document.getElementById("stand").disabled = false;
+  render("player", playerHand, false);
+  render("dealer", dealerHand, true);
+  updateScores(false);
+  if (handValue(playerHand) === 21) endGame("bj");
+}
+
+function hit() {
+  if (gameOver) return;
+  playerHand.push(draw());
+  render("player", playerHand, false);
+  updateScores(false);
+  if (handValue(playerHand) > 21) endGame("bust");
+}
+
+function stand() {
+  if (gameOver) return;
+  while (handValue(dealerHand) < 17) dealerHand.push(draw());
+  render("dealer", dealerHand, false);
+  updateScores(true);
+  const p = handValue(playerHand), d = handValue(dealerHand);
+  if (d > 21) endGame("dealerBust");
+  else if (p > d) endGame("win");
+  else if (p < d) endGame("lose");
+  else endGame("draw");
+}
+
+function endGame(key) {
+  gameOver = true;
+  const t = T[lang];
+  document.getElementById("result").textContent = t[key];
+  document.getElementById("hit").disabled = true;
+  document.getElementById("stand").disabled = true;
+
+  if (key === "win" || key === "dealerBust" || key === "bj") {
+    money += bet * 2;
+    stats.wins++;
+  } else if (key === "lose" || key === "bust") {
+    stats.losses++;
+  } else {
+    money += bet;
+    stats.draws++;
+  }
+  save();
+  document.getElementById("money").textContent = money;
+  renderStats();
+}
+
+load();
+newGame();
+setLang();
+</script>
+</body>
+</html>
